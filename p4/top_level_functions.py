@@ -171,6 +171,13 @@ def filter_positions_by_shape_overlap(
     ):
         raise ValueError("Could not broadcast orientations onto positions.")
 
+    # Calculate box size
+    if isinstance(probe_shape, coxeter.shapes.Shape2D):
+        probe_radius = probe_shape.minimal_bounding_circle_radius
+    elif isinstance(probe_shape, coxeter.shapes.Shape3D):
+        probe_radius = probe_shape.minimal_bounding_sphere_radius
+    box_width = np.max(np.abs(positions)) + (2 * probe_radius)
+
     # Create the simulation state. Analyte index is 0, probe is 1.
     frame = gsd.hoomd.Frame()
     frame.particles.N = 2
@@ -178,6 +185,7 @@ def filter_positions_by_shape_overlap(
     frame.particles.typeid = [0, 1]
     frame.particles.position = [(0,0,0), tuple(positions[0])]
     frame.particles.orientation = [(1,0,0,0), tuple(orientations[0][0])]
+    frame.configuration.box = [box_width, box_width, box_width, 0, 0, 0]
     snapshot = hoomd.Snapshot.from_gsd_frame(
         gsd_snap=frame,
         communicator=hoomd.communicator.Communicator(),

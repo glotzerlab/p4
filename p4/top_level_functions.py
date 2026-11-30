@@ -138,7 +138,12 @@ def orientations_from_fibonacci_lattice(n: int) -> np.ndarray:
 # ):
 #     pass
 
-def filter_positions_by_shape_overlap(positions, orientations, analyte_shape, probe_shape):
+def filter_positions_by_shape_overlap(
+    positions: PositionsLike,
+    orientations: OrientationsLike,
+    analyte_shape: coxeter.shapes.Shape2D | coxeter.shapes.Shape3D,
+    probe_shape: coxeter.shapes.Shape2D | coxeter.shapes.Shape3D
+) -> tuple[PositionsLike, OrientationsLike]:
     """Return positions and orientations which do not cause shape overlap.
     
     The returned positions and orientations are a subset of those provided.

@@ -21,6 +21,7 @@ from .top_level_functions import (
     plot_field_vs_number_of_orientations,
     plot_state,
     snapshot_schematic_slice_trace,
+    filter_positions_by_shape_overlap,
 
 )
 
@@ -37,6 +38,7 @@ __all__ = [
     "System",
     "field",
     "Field",
+    "filter_positions_by_shape_overlap",
     "positions_on_regular_grid",
     "orientations_about_axis",
     "orientations_from_fibonacci_lattice",

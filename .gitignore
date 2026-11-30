@@ -13,3 +13,7 @@ doc/source/data-old/*
 doc/source/data-temp-rename-5.29.26/*
 
 testdata/*
+
+# pixi environments
+.pixi/*
+!.pixi/config.toml

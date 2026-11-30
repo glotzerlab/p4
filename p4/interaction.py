@@ -11,6 +11,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import tempfile
 from typing import Any, Iterable, Literal
 from packaging.version import Version
 
@@ -885,31 +886,6 @@ class Interaction:
         if show_default:
             type_pairs = ["default"] + type_pairs
 
-        # Calculate kwargs for the measure function call
-        # still needed for every call: system, nlist
-        positions = np.array([[0 + value, 0, 0] for value in r])
-        orientations = np.array([[[1, 0, 0, 0]] for _ in positions])
-
-        max_r_cut = 0
-        max_r_cut = max(max_r_cut, self.initial_args.get("default_r_cut", 0))
-        max_r_cut = max(max_r_cut, self.default_params.get("r_cut", 0))
-        for param_dict in self.typed_params.values():
-            max_r_cut = max(max_r_cut, param_dict.get("r_cut", 0))
-
-        nlist_buffer = 2
-
-        box_length = 1.1 * 2 * (max(max_r_cut, max(r)) + nlist_buffer)
-
-        measure_kwargs = dict(
-            quantities="U",
-            positions=positions,
-            orientations=orientations,
-            simulation_box=[box_length, box_length, box_length, 0, 0, 0],
-            gsd_filename=None,
-            pbar_number=0,
-            disable_pbar=True
-        )
-
         # Build plot traces pair by pair
         traces = []
 
@@ -922,26 +898,17 @@ class Interaction:
                 analyte=Body(pair[1])
             
             system = System(probe, analyte, [self])
-            
-            table = util.simulation.measure(
-                system=system,
-                nlist=hoomd.md.nlist.Tree(nlist_buffer),
-                **measure_kwargs
-            )
-            table = util.data.clean_header(table)
-            table.seek(0)
 
-            field = Field(
-                np.rec.array(
-                    np.genfromtxt(
-                        table,
-                        names=True,
-                        dtype=None,
-                        delimiter=",",
-                        encoding="utf-8"
-                    )
+            with tempfile.TemporaryDirectory(dir=Path.cwd()) as tempdir:
+                table_path = Path(tempdir) / "interaction_plot_tmp.csv"
+                field = system.measure(
+                    quantities="U",
+                    positions=np.array([[0 + value, 0, 0] for value in r]),
+                    orientations=[1, 0, 0, 0],
+                    filename=table_path,
+                    disable_pbar=True,
+                    n_processes=1,
                 )
-            )
 
             style = pair_styles[pair]
             

@@ -559,12 +559,12 @@ class System:
             as vector quantities.
         positions : (N, 3) array of floats
             The positions at which to measure.
-        orientations : (4,), (M, 4), or (N, M, 4) array of floats
+        orientations : (4,), (N, 4), or (P, N, 4) array of floats
             The orientations at which to measure. If the array is 1D or 2D, it
             is broadcast so that each orientation is sampled at each position.
             If the array is 3D, it and ``positions`` must have identically-sized
-            first axes (i.e., if ``positions`` has the shape ``(N, 3)``,
-            ``orientations`` must have the shape ``(N, M, 4)``).
+            first axes (i.e., if ``positions`` has the shape ``(P, 3)``,
+            ``orientations`` must have the shape ``(P, N, 4)``).
         filename : os.PathLike, optional
             The name or path for a file containing the measurement data. If not
             provided, no file is written. Must end in '.csv'.

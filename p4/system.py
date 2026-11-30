@@ -596,28 +596,55 @@ class System:
         elif "body" not in nlist.exclusions:
             nlist.exclusions.append("body")
 
-        # Ensure positions and orientations are numpy arrays (TODO: validate)
+        # Ensure positions and orientations are numpy arrays
         probe_positions = np.asarray(positions)
-        probe_orientations = np.asarray(orientations)
+        try:
+            probe_orientations = np.asarray(orientations)
+        except ValueError:
+            probe_orientations = [np.asarray(a) for a in orientations]
 
         # Ensure positions is a 2D array in 3D space
         if len(probe_positions.shape) != 2 or probe_positions.shape[1] != 3:
             raise ValueError("Positions must be a (N, 3) array.")
 
+        # Ensure orientations are one of the accepted formats
+        if (
+            (
+                isinstance(probe_orientations, list)
+                and any(
+                    len(row.shape) != 2 or row.shape[1] != 4
+                    for row in probe_orientations
+                )
+                or len(probe_orientations) != probe_positions.shape[0]
+            )
+            or (
+                isinstance(probe_orientations, np.ndarray)
+                and (
+                    probe_orientations.shape[-1] != 4
+                    or len(probe_orientations.shape) > 3
+                    or (
+                        len(probe_orientations.shape) == 3
+                        and (
+                            probe_orientations.shape[0]
+                            != probe_positions.shape[0]
+                        )
+                    )
+                )
+            )
+        ):
+            raise ValueError(
+                "`orientations` must be either a (4,), (N, 4), or (P, M, 4) "
+                + "array of floats, where P is the number of positions."
+            )
+
         # If necessary, broadcast orientations
         if (
-            len(probe_orientations.shape) < 3
-            and probe_orientations.shape[-1] == 4
+            isinstance(probe_orientations, np.ndarray)
+            and len(probe_orientations.shape) < 3
         ):
             probe_orientations = np.array(
                 [np.atleast_2d(probe_orientations) for _ in probe_positions]
             )
-        elif (
-            len(probe_orientations.shape) != 3
-            or probe_orientations.shape[0] != probe_positions.shape[0]
-            or probe_orientations.shape[-1] == 4
-        ):
-            raise ValueError("Could not broadcast orientations onto positions.")
         
         # Ensure filename has correct extension
         if (

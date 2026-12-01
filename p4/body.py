@@ -1163,12 +1163,11 @@ class Body:
         
         .. _documentation: https://docs.vtk.org/en/latest/index.html
         
-        The output file stores particle positions, orientations, and type names.
-        Orientations are stored in two formats: 1) quaternions and 2)
-        orientation vectors that point in the direction of the rotated
-        particle's local x axis. The second format is useful for mapping
-        particles to orientable glyphs in Paraview or other VTK visualization
-        software.
+        In the output file, orientations are stored in two formats:
+        1) quaternions and 2) orientation vectors that point in the direction of
+        the rotated particle's local x axis. The second format is useful for
+        mapping particles to orientable glyphs in Paraview or other VTK
+        visualization software.
         
         Parameters
         ----------

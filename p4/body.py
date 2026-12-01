@@ -1031,21 +1031,43 @@ class Body:
             moi=self.moi
         )
 
-    def to_vtk(
-        self,
-        filename: os.PathLike,
-        type_shapes: dict[str, coxeter.shapes.Polyhedron]
-    ):
+    def to_vtk(self, filename: os.PathLike):
         """Save this Body to a VTK file.
+
+        Save bodies to VTK to visualize them together with large fields saved
+        using :py:meth:`~p4.field.Field.to_vtk`. VTK files can be opened in
+        graphical applications such as `Paraview`_ and `TomViz`_, or Python
+        packages such as `Pyvista`_.
+
+        .. _Paraview: https://www.paraview.org/
+        .. _TomViz: https://tomviz.org/
+        .. _Pyvista: https://docs.pyvista.org/
+
+        .. note::
+
+            This method requires VTK, which is an optional dependency. For
+            installation instructions, see VTK's `documentation`_.
+        
+        .. _documentation: https://docs.vtk.org/en/latest/index.html
+        
+        The output file stores particle positions, orientations, and type names.
+        Orientations are stored in two formats: 1) quaternions and 2)
+        orientation vectors that point in the direction of the rotated
+        particle's local x axis. The second format is useful for mapping
+        particles to orientable glyphs in Paraview or other VTK visualization
+        software.
         
         Parameters
         ----------
-        TODO
+        filename : os.PathLike
+            The name or path of the output file. The extension must be ``vtp``.
 
         Raises
         ------
         ImportError
             If a VTK installation is not found.
+        ValueError
+            If the file extension is not recognized.
         """
         # Ensure VTK is importable
         try:
@@ -1056,10 +1078,9 @@ class Body:
 
         # Ensure a valid extension is provided
         extension = str(filename).rsplit(".")[-1].lower()
-        if extension not in ["vtp", "vtm"]:
+        if extension != "vtp":
             raise ValueError(
-                "File extension not recognized. The allowed extensions are vtp "
-                + "and vtm."
+                "File extension not recognized. Only vtp files are allowed."
             )
 
         # Build numpy data arrays
@@ -1086,11 +1107,64 @@ class Body:
         orientations = np.asarray(orientations, dtype=float)
         typeids = np.asarray(typeids, dtype=int)
 
-        # Move particle data into a VTK object
-        particle_data = vtk.vtkPolyData()
+        # Move particle data into a VTK polydata container
+        #   Note: Paraview and other VTK viewers may require orientation in
+        #         the format of a 3-vector pointing in the direction of the
+        #         rotated object's local x axis. In the output file,
+        #         the array "orientation" stores orientations in this format,
+        #         while the array "quaternion" stores the quaternions.
+        vtk_polydata = vtk.vtkPolyData()
 
-        points = vtk.vtkPoints()
-        position
+        vtk_points = vtk.vtkPoints()
+        vtk_positions = numpy_to_vtk(positions, deep=True)
+        vtk_positions.SetName("position")
+        vtk_points.SetData(vtk_positions)
+        vtk_polydata.SetPoints(vtk_points)
+
+        vtk_orientations = numpy_to_vtk(orientations, deep=True)
+        vtk_orientations.SetName("orientation")
+        vtk_polydata.GetPointData().AddArray(vtk_orientations)
+
+        vtk_glyph_orientations = numpy_to_vtk(
+            rowan.rotate(orientations, [1,0,0]),
+            deep=True
+        )
+        vtk_glyph_orientations.SetName("glyph_orientation")
+        vtk_polydata.GetPointData().AddArray(vtk_glyph_orientations)
+
+        vtk_types = vtk.vtkStringArray()
+        vtk_types.SetName("type")
+        for name in types:
+            vtk_types.InsertNextValue(name)
+        vtk_polydata.GetPointData().AddArray(vtk_types)
+
+        vtk_typeids = numpy_to_vtk(typeids, deep=True)
+        vtk_typeids.SetName("typeid")
+        vtk_polydata.GetPointData().AddArray(vtk_typeids)
+
+        # Vertex cells are useful for displaying particles without glyphing
+        vtk_cells = vtk.vtkCellArray()
+        for i in range(len(positions)):
+            vtk_cells.InsertNextCell(1)
+            vtk_cells.InsertCellPoint(i)
+        vtk_polydata.SetVerts(vtk_cells)
+
+        # Add mass and moi if different from default
+        if self.mass != 1:
+            vtk_mass = numpy_to_vtk(self.mass)
+            vtk_mass.SetName("mass")
+            vtk_polydata.GetFieldData().AddArray(vtk_mass)
+        
+        if self.moi != [1.0, 1.0, 1.0]:
+            vtk_moi = numpy_to_vtk(self.moi)
+            vtk_moi.SetName("moi")
+            vtk_polydata.GetFieldData().AddArray(vtk_moi)
+
+        # Write the file
+        writer = vtk.vtkXMLPolyDataWriter()
+        writer.SetFileName(filename)
+        writer.SetInputData(vtk_polydata)
+        writer.Write()
 
     # -------------------------------- PLOTTING --------------------------------
 

@@ -167,3 +167,135 @@ def test_field_to_from_vtk_equivalence(field, kwargss):
                 test_field = p4.Field.from_vtk(kwargs["filename"])
 
                 assert test_field == field
+
+BODIES = [
+    p4.Body(    # no secondary types, default mass and moi
+        primary_type="A",
+    ),
+    p4.Body(    # no secondary types, non-default mass and moi
+        primary_type="A",
+        mass=2,
+        moi=[1, 0, 0],
+    ),
+    p4.Body(    # one secondary type, default mass and moi
+        primary_type="A",
+        secondary_types=["B"],
+        positions_by_type=dict(B=[[1, 0, 0]]),
+        orientations_by_type=dict(B=[[0,1,0,0]]),
+    ),
+    p4.Body(    # two secondary types, non-default mass and moi
+        primary_type="A",
+        secondary_types=["B", "C"],
+        positions_by_type=dict(
+            B=[[1, 0, 0]],
+            C=[[0, 1, 0], [1, 1, 0]],
+        ),
+        orientations_by_type=dict(
+            B=[[0, 1, 0, 0]],
+            C=[[1, 0, 0, 0], [0, 1, 0, 0]]
+        ),
+        mass=2,
+        moi=[1, 0, 0],
+    ),
+]
+
+@pytest.mark.parametrize("body", BODIES)
+def test_body_to_vtk(body):
+    """Ensure body export to VTK does not error for valid bodies."""
+    with tempfile.TemporaryDirectory(dir=REFERENCE_FOLDER) as tempdir:
+        filename = Path(tempdir) / "body.vtp"
+        body.to_vtk(filename)
+
+@pytest.mark.parametrize("body", BODIES)
+def test_body_to_from_vtk_equivalence(body):
+    """Ensure bodies can be exported to and read from VTK without changing the data."""
+    with tempfile.TemporaryDirectory(dir=REFERENCE_FOLDER) as tempdir:
+        filename = Path(tempdir) / "body.vtp"
+        body.to_vtk(filename)
+
+        test_body = p4.Body.from_vtk(filename)
+
+        assert test_body == body
+
+ARRANGEMENTS = [
+    p4.Arrangement(    # one single-particle body
+        bodies=[p4.Body("A")],
+        positions_by_type=dict(A=[[0, 0, 0], [10, 0, 0]]),
+        orientations_by_type=dict(A=[[1, 0, 0, 0], [0, 1, 0, 0]]),
+    ),
+    p4.Arrangement(    # one multi-particle body with non-default mass and moi
+            bodies=[
+                p4.Body(
+                    primary_type="A",
+                    secondary_types=["B", "C"],
+                    positions_by_type=dict(
+                        B=[[1, 0, 0]],
+                        C=[[0, 1, 0], [1, 1, 0]],
+                    ),
+                    orientations_by_type=dict(
+                        B=[[0, 1, 0, 0]],
+                        C=[[1, 0, 0, 0], [0, 1, 0, 0]]
+                    ),
+                    mass=2,
+                    moi=[1, 0, 0],
+                ),
+            ],
+            positions_by_type=dict(A=[[0, 0, 0], [10, 0, 0]]),
+            orientations_by_type=dict(A=[[1, 0, 0, 0], [0, 1, 0, 0]]),
+    ),
+    p4.Arrangement(    # two multi-particle bodies with non-default mass and moi
+        bodies=[
+            p4.Body(
+                primary_type="A",
+                secondary_types=["B", "C"],
+                positions_by_type=dict(
+                    B=[[1, 0, 0]],
+                    C=[[0, 1, 0], [1, 1, 0]],
+                ),
+                orientations_by_type=dict(
+                    B=[[0, 1, 0, 0]],
+                    C=[[1, 0, 0, 0], [0, 1, 0, 0]]
+                ),
+                mass=2,
+                moi=[1, 0, 0],
+            ),
+            p4.Body(
+                primary_type="D",
+                secondary_types=["E"],
+                positions_by_type=dict(
+                    E=[[0, 1, 0]],
+                ),
+                orientations_by_type=dict(
+                    E=[[0, 0, 1, 0]],
+                ),
+                mass=3,
+                moi=[0, 1, 0],
+            ),
+        ],
+        positions_by_type=dict(
+            A=[[0, 0, 0]],
+            D=[[10, 0, 0]],
+        ),
+        orientations_by_type=dict(
+            A=[[1, 0, 0, 0]],
+            D=[[0, 1, 0, 0]]
+        ),
+    ),
+]
+
+@pytest.mark.parametrize("arrangement", ARRANGEMENTS)
+def test_arrangement_to_vtk(arrangement):
+    """Ensure arrangement export to VTK does not error for valid arrangements."""
+    with tempfile.TemporaryDirectory(dir=REFERENCE_FOLDER) as tempdir:
+        filename = Path(tempdir) / "arrangement.vtp"
+        arrangement.to_vtk(filename)
+
+@pytest.mark.parametrize("arrangement", [ARRANGEMENTS[2]])
+def test_arrangement_to_from_vtk_equivalence(arrangement):
+    """Ensure arrangements can be exported to and read from VTK without changing the data."""
+    with tempfile.TemporaryDirectory(dir=REFERENCE_FOLDER) as tempdir:
+        filename = Path(tempdir) / "arrangement.vtp"
+        arrangement.to_vtk(filename)
+        test_arrangement = p4.Arrangement.from_vtk(filename)
+
+        assert test_arrangement == arrangement

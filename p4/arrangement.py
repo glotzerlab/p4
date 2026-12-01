@@ -622,7 +622,7 @@ class Arrangement:
 
         reader = vtk.vtkXMLPolyDataReader()
         reader.SetFileName(str(filename))
-        
+
         # Attempt to read the file
         try:
             reader.Update()

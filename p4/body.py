@@ -802,8 +802,121 @@ class Body:
 
     @classmethod
     def from_vtk(cls, filename: os.PathLike) -> Body:
-        pass
+        """Create a Body from a VTK file.
+        
+        The file must be a PolyData VTK file with the extension ``vtp``. It
+        must have a (N, 3) point array, a (N, 4) data array of doubles with the
+        name "orientation", and a (N,) data array of strings with the name
+        "type".
 
+        .. note::
+        
+            This method requires VTK, which is an optional dependency. For
+            installation instructions, see VTK's `documentation`_.
+        
+        .. _documentation: https://docs.vtk.org/en/latest/index.html
+
+        Parameters
+        ----------
+        filename : os.PathLike
+            The name or path of the output file. The extension must be ``vtp``.
+
+        Raises
+        ------
+        ImportError
+            If a VTK installation is not found.
+        ValueError
+            If the file extension is not recognized, or any of the required data
+            arrays are missing, or if the positions, orientations, and/or types
+            violate the Body schema.
+        """
+        try:
+            import vtk
+            from vtk.util.numpy_support import vtk_to_numpy
+        except ImportError:
+            raise ImportError("VTK installation not found.")
+
+        reader = vtk.vtkXMLPolyDataReader()
+        reader.SetFileName(str(filename))
+        
+        # Attempt to read the file
+        try:
+            reader.Update()
+            vtk_polydata = reader.GetOutput()
+        except Exception as e:
+            raise ValueError(
+                "Malformed VTK file. See traceback for details."
+            ) from e
+
+        # Ensure the correct data is present
+        if vtk_polydata.GetPoints() is None:
+            raise ValueError("Could not parse file. Positions not found.")
+        
+        if vtk_polydata.GetPointData().GetArray("orientation") is None:
+            raise ValueError("Could not parse file. Orientations not found.")
+
+        if vtk_polydata.GetPointData().GetAbstractArray("type") is None:
+            raise ValueError("Could not parse file. Types not found.")
+
+        # Move data into numpy arrays
+        vtk_points = vtk_polydata.GetPoints()
+        vtk_point_data = vtk_polydata.GetPointData()
+        vtk_field_data = vtk_polydata.GetFieldData()
+
+        positions = vtk_to_numpy(vtk_points.GetData())
+        orientations = vtk_to_numpy(vtk_point_data.GetArray("orientation"))
+        types = [
+            vtk_point_data.GetAbstractArray("types").GetValue(i)
+            for i in range(len(positions))
+        ]
+
+        mass = None
+        if bool(vtk_field_data.HasArray("mass")):
+            mass = vtk_to_numpy(vtk_field_data.GetArray("mass"))[0]
+
+        moi = None
+        if bool(vtk_field_data.HasArray("moi")):
+            moi = vtk_to_numpy(vtk_field_data.GetArray("moi"))
+        
+        # Ensure the first position, orientation, and type meet the requirements
+        # for the primary type
+        if (
+            positions[0] == np.array([0, 0, 0], dtype=float)
+            and orientations[0] == np.array([1, 0, 0, 0], dtype=float)
+            and types.count(types[0]) == 1
+        ):
+            primary_type = types[0]
+            positions = positions[1:, :]
+            orientations = orientations[1:, :]
+        
+        else:
+            raise ValueError(
+                "Could not identify primary type. Ensure that the first "
+                + "position is at [0, 0, 0], the first orientation is "
+                + "[1, 0, 0, 0], and the first type only occurs once."
+            )
+
+        # Format data into Body kwargs
+        kwargs = dict(
+            primary_type=primary_type,
+            secondary_types=[],
+            positions_by_type={},
+            orientations_by_type={},
+            mass=mass,
+            moi=moi,
+        )
+        for name in np.unique(types):
+            kwargs["secondary_types"].append(name)
+            kwargs["positions_by_type"][name] = [
+                p for p, t in zip(positions, types) if t == name
+            ]
+            kwargs["orientations_by_type"][name] = [
+                o for o, t in zip(orientations, types) if t == name
+            ]
+
+        # Return the instantiated Body
+        return cls(**kwargs)
+        
     # ----------------------------------- TO -----------------------------------
 
     def to_hoomd_rigid(

@@ -866,7 +866,7 @@ class Body:
         positions = vtk_to_numpy(vtk_points.GetData())
         orientations = vtk_to_numpy(vtk_point_data.GetArray("orientation"))
         types = [
-            vtk_point_data.GetAbstractArray("types").GetValue(i)
+            vtk_point_data.GetAbstractArray("type").GetValue(i)
             for i in range(len(positions))
         ]
 
@@ -881,11 +881,13 @@ class Body:
         # Ensure the first position, orientation, and type meet the requirements
         # for the primary type
         if (
-            positions[0] == np.array([0, 0, 0], dtype=float)
-            and orientations[0] == np.array([1, 0, 0, 0], dtype=float)
+            all(positions[0] == np.array([0, 0, 0], dtype=float))
+            and all(orientations[0] == np.array([1, 0, 0, 0], dtype=float))
             and types.count(types[0]) == 1
         ):
             primary_type = types[0]
+            
+            types = types[1:]
             positions = positions[1:, :]
             orientations = orientations[1:, :]
         
@@ -898,21 +900,23 @@ class Body:
 
         # Format data into Body kwargs
         kwargs = dict(
-            primary_type=primary_type,
+            primary_type=str(primary_type),
             secondary_types=[],
             positions_by_type={},
             orientations_by_type={},
             mass=mass,
             moi=moi,
         )
+
         for name in np.unique(types):
-            kwargs["secondary_types"].append(name)
-            kwargs["positions_by_type"][name] = [
-                p for p, t in zip(positions, types) if t == name
-            ]
-            kwargs["orientations_by_type"][name] = [
-                o for o, t in zip(orientations, types) if t == name
-            ]
+            if name != primary_type:
+                kwargs["secondary_types"].append(str(name))
+                kwargs["positions_by_type"][str(name)] = [
+                    p for p, t in zip(positions, types) if t == name
+                ]
+                kwargs["orientations_by_type"][str(name)] = [
+                    o for o, t in zip(orientations, types) if t == name
+                ]
 
         # Return the instantiated Body
         return cls(**kwargs)

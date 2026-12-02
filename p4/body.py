@@ -610,16 +610,25 @@ class Body:
                         y + (i_y*Ly) + (yz*i_z*Lz),
                         z + (i_z*Lz)
                     ])
+
+                    secondary_unwrapped_unrotated_position = rowan.rotate(
+                        q=rowan.conjugate(primary_orientation),
+                        v=secondary_unwrapped_position
+                    )
+
+                    secondary_unrotated_orientation = rowan.multiply(
+                        rowan.conjugate(primary_orientation),
+                        pdata.orientation[i]
+                    )
                     
                     positions_by_type[t].append(
                         (
-                            secondary_unwrapped_position
+                            secondary_unwrapped_unrotated_position
                             - primary_unwrapped_position
                         ).tolist()
                     )
                     orientations_by_type[t].append(
-                        rowan.divide(pdata.orientation[i], primary_orientation)
-                            .tolist()
+                        secondary_unrotated_orientation.tolist()
                     )
 
                 bodies.append(Body(
@@ -800,6 +809,127 @@ class Body:
         """
         return json_dict
 
+    @classmethod
+    def from_vtk(cls, filename: os.PathLike) -> Body:
+        """Create a Body from a VTK file.
+        
+        The file must be a PolyData VTK file with the extension ``vtp``. It
+        must have a (N, 3) point array, a (N, 4) data array of doubles with the
+        name "orientation", and a (N,) data array of strings with the name
+        "type".
+
+        .. note::
+        
+            This method requires VTK, which is an optional dependency. For
+            installation instructions, see VTK's `documentation`_.
+        
+        .. _documentation: https://docs.vtk.org/en/latest/index.html
+
+        Parameters
+        ----------
+        filename : os.PathLike
+            The name or path of the output file. The extension must be ``vtp``.
+
+        Raises
+        ------
+        ImportError
+            If a VTK installation is not found.
+        ValueError
+            If the file extension is not recognized, or any of the required data
+            arrays are missing, or if the positions, orientations, and/or types
+            violate the Body schema.
+        """
+        try:
+            import vtk
+            from vtk.util.numpy_support import vtk_to_numpy
+        except ImportError:
+            raise ImportError("VTK installation not found.")
+
+        reader = vtk.vtkXMLPolyDataReader()
+        reader.SetFileName(str(filename))
+        
+        # Attempt to read the file
+        try:
+            reader.Update()
+            vtk_polydata = reader.GetOutput()
+        except Exception as e:
+            raise ValueError(
+                "Malformed VTK file. See traceback for details."
+            ) from e
+
+        # Ensure the correct data is present
+        if vtk_polydata.GetPoints() is None:
+            raise ValueError("Could not parse file. Positions not found.")
+        
+        if vtk_polydata.GetPointData().GetArray("orientation") is None:
+            raise ValueError("Could not parse file. Orientations not found.")
+
+        if vtk_polydata.GetPointData().GetAbstractArray("type") is None:
+            raise ValueError("Could not parse file. Types not found.")
+
+        # Move data into numpy arrays
+        vtk_points = vtk_polydata.GetPoints()
+        vtk_point_data = vtk_polydata.GetPointData()
+        vtk_field_data = vtk_polydata.GetFieldData()
+
+        positions = vtk_to_numpy(vtk_points.GetData())
+        orientations = vtk_to_numpy(vtk_point_data.GetArray("orientation"))
+        types = [
+            vtk_point_data.GetAbstractArray("type").GetValue(i)
+            for i in range(len(positions))
+        ]
+
+        mass = None
+        if bool(vtk_field_data.HasArray("mass")):
+            mass = vtk_to_numpy(vtk_field_data.GetArray("mass"))[0]
+
+        moi = None
+        if bool(vtk_field_data.HasArray("moi")):
+            moi = vtk_to_numpy(vtk_field_data.GetArray("moi"))
+        
+        # Ensure the first position, orientation, and type meet the requirements
+        # for the primary type
+        if (
+            all(positions[0] == np.array([0, 0, 0], dtype=float))
+            and all(orientations[0] == np.array([1, 0, 0, 0], dtype=float))
+            and types.count(types[0]) == 1
+        ):
+            primary_type = types[0]
+            
+            types = types[1:]
+            positions = positions[1:, :]
+            orientations = orientations[1:, :]
+        
+        else:
+            raise ValueError(
+                "Could not identify primary type. Ensure that the first "
+                + "position is at [0, 0, 0], the first orientation is "
+                + "[1, 0, 0, 0], and the first type only occurs once."
+            )
+
+        # Format data into Body kwargs
+        kwargs = dict(
+            primary_type=str(primary_type),
+            secondary_types=[],
+            positions_by_type={},
+            orientations_by_type={},
+            mass=mass,
+            moi=moi,
+        )
+
+        for name in np.unique(types):
+            if name != primary_type:
+                kwargs["secondary_types"].append(str(name))
+                kwargs["positions_by_type"][str(name)] = [
+                    p for p, t in zip(positions, types) if t == name
+                ]
+                kwargs["orientations_by_type"][str(name)] = [
+                    o for o, t in zip(orientations, types) if t == name
+                ]
+
+        # Return the instantiated Body
+        return cls(**kwargs)
+        
     # ----------------------------------- TO -----------------------------------
 
     def to_hoomd_rigid(
@@ -1026,6 +1156,140 @@ class Body:
             mass=self.mass,
             moi=self.moi
         )
+
+    def to_vtk(self, filename: os.PathLike):
+        """Save this Body to a VTK file.
+
+        Save bodies to VTK to visualize them together with large fields saved
+        using :py:meth:`~p4.field.Field.to_vtk`. VTK files can be opened in
+        graphical applications such as `Paraview`_ and `TomViz`_, or Python
+        packages such as `Pyvista`_.
+
+        .. _Paraview: https://www.paraview.org/
+        .. _TomViz: https://tomviz.org/
+        .. _Pyvista: https://docs.pyvista.org/
+
+        .. note::
+
+            This method requires VTK, which is an optional dependency. For
+            installation instructions, see VTK's `documentation`_.
+        
+        .. _documentation: https://docs.vtk.org/en/latest/index.html
+        
+        In the output file, orientations are stored in two formats:
+        1) quaternions and 2) orientation vectors that point in the direction of
+        the rotated particle's local x axis. The second format is useful for
+        mapping particles to orientable glyphs in Paraview or other VTK
+        visualization software.
+        
+        Parameters
+        ----------
+        filename : os.PathLike
+            The name or path of the output file. The extension must be ``vtp``.
+
+        Raises
+        ------
+        ImportError
+            If a VTK installation is not found.
+        ValueError
+            If the file extension is not recognized.
+        """
+        # Ensure VTK is importable
+        try:
+            import vtk
+            from vtk.util.numpy_support import numpy_to_vtk
+        except ImportError:
+            raise ImportError("VTK installation not found.")
+
+        # Ensure a valid extension is provided
+        extension = str(filename).rsplit(".")[-1].lower()
+        if extension != "vtp":
+            raise ValueError(
+                "File extension not recognized. Only vtp files are allowed."
+            )
+
+        # Build numpy data arrays
+        type_to_id = {
+            name: i
+            for i, name in enumerate([self.primary_type] + self.secondary_types)
+        }
+
+        positions = [[0, 0, 0]]
+        orientations = [[1, 0, 0, 0]]
+        types = [self.primary_type]
+        typeids = [0]
+
+        for t in self.secondary_types:
+            n_type = len(self.positions_by_type[t])
+            positions.extend(self.positions_by_type[t])
+            orientations.extend(
+                self.orientations_by_type.get(t, [[1, 0, 0, 0]] * n_type)
+            )
+            types.extend([t] * n_type)
+            typeids.extend([type_to_id[t]] * n_type)
+
+        positions = np.asarray(positions, dtype=float)
+        orientations = np.asarray(orientations, dtype=float)
+        typeids = np.asarray(typeids, dtype=int)
+
+        # Move particle data into a VTK polydata container
+        #   Note: Paraview and other VTK viewers may require orientation in
+        #         the format of a 3-vector pointing in the direction of the
+        #         rotated object's local x axis. In the output file,
+        #         the array "orientation" stores orientations in this format,
+        #         while the array "quaternion" stores the quaternions.
+        vtk_polydata = vtk.vtkPolyData()
+
+        vtk_points = vtk.vtkPoints()
+        vtk_positions = numpy_to_vtk(positions, deep=True)
+        vtk_positions.SetName("position")
+        vtk_points.SetData(vtk_positions)
+        vtk_polydata.SetPoints(vtk_points)
+
+        vtk_orientations = numpy_to_vtk(orientations, deep=True)
+        vtk_orientations.SetName("orientation")
+        vtk_polydata.GetPointData().AddArray(vtk_orientations)
+
+        vtk_glyph_orientations = numpy_to_vtk(
+            rowan.rotate(orientations, [1,0,0]),
+            deep=True
+        )
+        vtk_glyph_orientations.SetName("glyph_orientation")
+        vtk_polydata.GetPointData().AddArray(vtk_glyph_orientations)
+
+        vtk_types = vtk.vtkStringArray()
+        vtk_types.SetName("type")
+        for name in types:
+            vtk_types.InsertNextValue(name)
+        vtk_polydata.GetPointData().AddArray(vtk_types)
+
+        vtk_typeids = numpy_to_vtk(typeids, deep=True)
+        vtk_typeids.SetName("typeid")
+        vtk_polydata.GetPointData().AddArray(vtk_typeids)
+
+        # Vertex cells are useful for displaying particles without glyphing
+        vtk_cells = vtk.vtkCellArray()
+        for i in range(len(positions)):
+            vtk_cells.InsertNextCell(1)
+            vtk_cells.InsertCellPoint(i)
+        vtk_polydata.SetVerts(vtk_cells)
+
+        # Add mass and moi if different from default
+        if self.mass != 1:
+            vtk_mass = numpy_to_vtk(self.mass)
+            vtk_mass.SetName("mass")
+            vtk_polydata.GetFieldData().AddArray(vtk_mass)
+        
+        if self.moi != [1.0, 1.0, 1.0]:
+            vtk_moi = numpy_to_vtk(self.moi)
+            vtk_moi.SetName("moi")
+            vtk_polydata.GetFieldData().AddArray(vtk_moi)
+
+        # Write the file
+        writer = vtk.vtkXMLPolyDataWriter()
+        writer.SetFileName(filename)
+        writer.SetInputData(vtk_polydata)
+        writer.Write()
 
     # -------------------------------- PLOTTING --------------------------------
 

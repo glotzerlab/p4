@@ -312,11 +312,10 @@ If you like, you can add your body plot traces to the energy plot.
 .. raw:: html
     :file: ../data/abd-aljg-u-3d-with-body.html
 
-Next, let's investigate the fields experienced that the cubic body would
-experience as a probe. Because we cannot have the same particle types in both
-the probe and the analyte, we must create a new cubic body with new particle
-types. The new repulsive cube be particle type "C", and the sites be particle
-type "D".
+Next, let's investigate the fields that the cubic body would experience as a
+probe. Because we cannot have the same particle types in both the probe and the
+analyte, we must create a new cubic body with new particle types. The new
+repulsive cube be particle type "C", and the sites be particle type "D".
 
 .. code-block:: python
 

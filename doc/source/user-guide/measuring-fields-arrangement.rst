@@ -165,14 +165,26 @@ B and C.
 
 .. _using-vtk-for-large-datasets:
 
-Future Work: Using VTK for Large Datasets
-+++++++++++++++++++++++++++++++++++++++++
+Visualizing Very Large Datasets
++++++++++++++++++++++++++++++++
 
 For fields larger than 100 x 100 x 100 and arrangements with more than a few
 hundred particles, Plotly figures start to lag and slicing becomes prohibitively
-slow. A future version of p4 will have ``to_vtk()`` methods so users can write
-their models and field data as VTK files and use VTK software such as
-`Paraview`_ or `Tomviz`_ to visualize them efficiently.
+slow. As of v1.1.0, p4 has methods for reading and writing bodies, arrangements,
+and fields to VTK files, which allows for higher performance visualization of
+large datasets. See the following documentation for more information:
 
-.. _Paraview: https://www.paraview.org/
-.. _Tomviz: https://tomviz.org/
+* **Arrangement**
+
+  * :py:meth:`p4.arrangement.Arrangement.from_vtk`
+  * :py:meth:`p4.arrangement.Arrangement.to_vtk`
+
+* **Body**
+
+  * :py:meth:`p4.body.Body.from_vtk`
+  * :py:meth:`p4.body.Body.to_vtk`
+
+* **Field**
+
+  * :py:meth:`p4.field.Field.from_vtk`
+  * :py:meth:`p4.field.Field.to_vtk`

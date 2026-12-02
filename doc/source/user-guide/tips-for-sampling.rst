@@ -78,7 +78,7 @@ Option 1 is trivial (just use ``orientations=[1, 0, 0, 0]``). Convenience
 functions are provided for option 2:
 
 * :py:func:`p4.orientations_about_axis` is suitable when a system's analyte and
-  probe are affectively 2D. This function generates orientations represented by
+  probe are effectively 2D. This function generates orientations represented by
   angles evenly spaced around a rotation axis. When the probe has a rotational
   symmetry about that same axis, the ``k`` argument can be used to reduce the
   required number of orientations.

@@ -24,6 +24,7 @@ Next release
 
 *Fixed*
 
+- ``Field.plot`` now infers slicing *before* checking that ``contours`` is correct. (#16)
 - ``Arrangement.__eq__`` now correctly accounts for omitted orientations when determining whether two ``orientations_by_type`` are equivalent. (#16)
 - ``Body.from_hoomd_snapshot`` now correctly accounts for the primary particle's orientation when calculating the positions and orientations of secondary particles relative to it. (#16)
 - ``Field.positions`` no longer sorts unique positions before returning them. (#16)

@@ -610,16 +610,25 @@ class Body:
                         y + (i_y*Ly) + (yz*i_z*Lz),
                         z + (i_z*Lz)
                     ])
+
+                    secondary_unwrapped_unrotated_position = rowan.rotate(
+                        q=rowan.conjugate(primary_orientation),
+                        v=secondary_unwrapped_position
+                    )
+
+                    secondary_unrotated_orientation = rowan.multiply(
+                        rowan.conjugate(primary_orientation),
+                        pdata.orientation[i]
+                    )
                     
                     positions_by_type[t].append(
                         (
-                            secondary_unwrapped_position
+                            secondary_unwrapped_unrotated_position
                             - primary_unwrapped_position
                         ).tolist()
                     )
                     orientations_by_type[t].append(
-                        rowan.divide(pdata.orientation[i], primary_orientation)
-                            .tolist()
+                        secondary_unrotated_orientation.tolist()
                     )
 
                 bodies.append(Body(

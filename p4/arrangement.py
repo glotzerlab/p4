@@ -1267,8 +1267,14 @@ class Arrangement:
         orientations_by_type_equivalent =  (
             all(
                 (
-                    self.orientations_by_type.get(t, [1, 0, 0, 0])
-                    == other.orientations_by_type.get(t, [1, 0, 0, 0])
+                    self.orientations_by_type.get(
+                        t,
+                        [[1, 0, 0, 0] for _ in self.positions_by_type[t]]
+                    )
+                    == other.orientations_by_type.get(
+                        t,
+                        [[1, 0, 0, 0] for _ in other.positions_by_type[t]]
+                    )
                 )
                 for t in set(
                     self.orientations_by_type.keys()

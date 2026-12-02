@@ -290,7 +290,7 @@ def test_arrangement_to_vtk(arrangement):
         filename = Path(tempdir) / "arrangement.vtp"
         arrangement.to_vtk(filename)
 
-@pytest.mark.parametrize("arrangement", [ARRANGEMENTS[2]])
+@pytest.mark.parametrize("arrangement", ARRANGEMENTS)
 def test_arrangement_to_from_vtk_equivalence(arrangement):
     """Ensure arrangements can be exported to and read from VTK without changing the data."""
     with tempfile.TemporaryDirectory(dir=REFERENCE_FOLDER) as tempdir:

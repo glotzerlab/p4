@@ -9,7 +9,8 @@ Next release
 
 *Added*
 
-- ``Field.grid_type``, ``Field.from_vtk``, and ``Field.to_vtk``. (__)
+- The ``Field.grid_type`` property. (#16)
+- The ``from_vtk`` and ``to_vtk`` methods for ``Body``, ``Arrangement``, and ``Field``. ($16)
 - ``System.measure()`` now allows users to prevent the function from reading the data file into memory and returning it as a Field. (#15)
 
 *Changed*
@@ -23,9 +24,11 @@ Next release
 
 *Fixed*
 
+- ``Arrangement.__eq__`` now correctly accounts for omitted orientations when determining whether two ``orientations_by_type`` are equivalent. (#16)
+- ``Body.from_hoomd_snapshot`` now correctly accounts for the primary particle's orientation when calculating the positions and orientations of secondary particles relative to it. (#16)
+- ``Field.positions`` no longer sorts unique positions before returning them. (#16)
+- ``Field.orientations`` no longer sorts unique orientations before returning them. (#16)
 - In ``System.measure()``, providing positions as a list no longer causes an error. (#13)
-- ``Field.positions`` no longer sorts unique positions before returning them. (__)
-- ``Field.orientations`` no longer sorts unique orientations before returning them. (__)
 
 1.0.2 (2026-10-02)
 ^^^^^^^^^^^^^^^^^^

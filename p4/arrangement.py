@@ -653,13 +653,13 @@ class Arrangement:
         orientations = vtk_to_numpy(vtk_point_data.GetArray("orientation"))
         
         all_types = np.asarray([
-            vtk_point_data.GetAbstractArray("types").GetValue(i)
+            vtk_point_data.GetAbstractArray("type").GetValue(i)
             for i in range(len(positions))
         ])
         _, order = np.unique(all_types, return_index=True)
         
         types = all_types[np.sort(order)]
-        typeids = [np.argwhere(types == t)[0] for t in all_types]
+        typeids = [np.argwhere(types == t)[0][0] for t in all_types]
 
         bodyids = vtk_to_numpy(vtk_point_data.GetArray("bodyid"))
 
@@ -678,7 +678,7 @@ class Arrangement:
         frame.particles.N = len(positions)
         frame.particles.position = positions
         frame.particles.orientation = orientations
-        frame.particles.types = types
+        frame.particles.types = types.tolist()
         frame.particles.typeid = typeids
         frame.particles.body = bodyids
         frame.particles.mass = masses
@@ -690,7 +690,7 @@ class Arrangement:
         )
 
         # Return the instantiated Arrangement
-        return cls.from_hoomd_snapshot(snapshot)
+        return cls.from_hoomd_snapshot(snapshot, include_singles=True)
 
     # ----------------------------------- TO -----------------------------------
 
@@ -1007,7 +1007,7 @@ class Arrangement:
 
         positions = snapshot.particles.position
         orientations = snapshot.particles.orientation
-        types = snapshot.particles.type
+        types = [snapshot.particles.types[i] for i in snapshot.particles.typeid]
         typeids = snapshot.particles.typeid
         masses = snapshot.particles.mass
         mois = snapshot.particles.moment_inertia

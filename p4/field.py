@@ -1404,12 +1404,6 @@ class Field:
                 "For a vector plot, `slice` may have at most 1 keys."
             )
         
-        # Ensure that contours has the correct format given the slice
-        if len(slice) == 0 and contours is None:
-            raise ValueError("In 3D, `contours` must be an integer.")
-        if len(slice) == 1 and not isinstance(contours, (int, NoneType)):
-            raise ValueError("In 2D, `contours` must be an integer or None.")
-        
         # Ensure that ylim_1d is the correct type
         if (
             ylim_1d is not None
@@ -1493,6 +1487,12 @@ class Field:
         for dimension, limits in extents.items():
             if limits[0] == limits[1]:
                 slice[dimension] = limits[0]
+        
+        # Ensure that contours has the correct format given the slice
+        if len(slice) == 0 and contours is None:
+            raise ValueError("In 3D, `contours` must be an integer.")
+        if len(slice) == 1 and not isinstance(contours, (int, NoneType)):
+            raise ValueError("In 2D, `contours` must be an integer or None.")
 
         # If quantity is not F or T, the plot must be a scalar plot
         if quantity not in ("F", "T"):

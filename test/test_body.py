@@ -905,6 +905,28 @@ def test_from_hoomd_snapshot(
         b_e = [b for b in expected_bodies if b.primary_type == b_a.primary_type][0] # gross but it works
         assert_bodies_equivalent(b_a, b_e)
 
+@pytest.mark.parametrize("single_or_multi_body", ["single", "multi"])
+@pytest.mark.parametrize("single_or_multi_particle", ["single", "multi"])
+@pytest.mark.parametrize("include_singles", [False, True])
+def test_to_from_hoomd_snapshot_equivalence(
+    single_or_multi_body,
+    single_or_multi_particle,
+    include_singles,
+):
+    """Ensure to and from snapshot methods do not change the data."""
+    _, expected_bodies = make_rigid_or_snapshot_and_expected_bodies_from_variants(
+        rigid_or_snapshot="snapshot",
+        single_or_multi_body=single_or_multi_body,
+        single_or_multi_particle=single_or_multi_particle,
+    )
+
+    if not include_singles:
+        expected_bodies = [b for b in expected_bodies if b.secondary_types]
+
+    for ref_b in expected_bodies:
+        test_b = p4.Body.from_hoomd_snapshot(ref_b.to_hoomd_snapshot(), include_singles=True)[0]
+        assert_bodies_equivalent(test_b, ref_b)
+
 def make_simulation_and_expected_bodies_from_variants(
     single_or_multi_body,
     single_or_multi_particle,

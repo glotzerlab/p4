@@ -21,7 +21,7 @@ VALID_KWARGS = [
         positions_by_type=dict(A=[[-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
     ),
 
-    # 2 multi-particle bodies, with orientations, masses, and mois,♣ with np dtypes
+    # 2 multi-particle bodies, with orientations, masses, and mois, with np dtypes
     dict(
         bodies=[
             p4.Body(
@@ -65,7 +65,45 @@ VALID_KWARGS = [
                 [1, 0, 0, 0], [0.924, 0, 0, -0.383], [0.707, 0, 0, -0.707], # rotation about z
             ]
         )
-    )
+    ),
+    dict(    # two multi-particle bodies with non-default mass and moi
+        bodies=[
+            p4.Body(
+                primary_type="A",
+                secondary_types=["B", "C"],
+                positions_by_type=dict(
+                    B=[[1, 0, 0]],
+                    C=[[0, 1, 0], [1, 1, 0]],
+                ),
+                orientations_by_type=dict(
+                    B=[[0, 1, 0, 0]],
+                    C=[[1, 0, 0, 0], [0, 1, 0, 0]]
+                ),
+                mass=2,
+                moi=[1, 0, 0],
+            ),
+            p4.Body(
+                primary_type="D",
+                secondary_types=["E"],
+                positions_by_type=dict(
+                    E=[[0, 1, 0]],
+                ),
+                orientations_by_type=dict(
+                    E=[[0, 0, 1, 0]],
+                ),
+                mass=3,
+                moi=[0, 1, 0],
+            ),
+        ],
+        positions_by_type=dict(
+            A=[[0, 0, 0]],
+            D=[[10, 0, 0]],
+        ),
+        orientations_by_type=dict(
+            A=[[1, 0, 0, 0]],
+            D=[[0, 1, 0, 0]]
+        ),
+    ),
 ]
 
 @pytest.mark.parametrize("kwargs", VALID_KWARGS)
@@ -575,6 +613,13 @@ def test_to_hoomd_snapshot(kwargs, ref_filename):
     assert ref_snap.particles.N == test_snap.particles.N
     assert ref_snap.particles.types == test_snap.particles.types
     assert all(row in test_data for row in ref_data)
+
+@pytest.mark.parametrize("kwargs", VALID_KWARGS)
+def test_to_from_hoomd_snapshot_equivalence(kwargs):
+    """Ensure to and from snapshot methods do not change the data."""
+    ref_a = p4.Arrangement(**kwargs)
+    test_a = p4.Arrangement.from_hoomd_snapshot(ref_a.to_hoomd_snapshot(), include_singles=True)
+    assert_arrangements_are_equal(test_a, ref_a)
 
 CUBE_VERTICES = [
     [-1/4, -1/4, -1/4],
